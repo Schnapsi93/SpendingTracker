@@ -25,6 +25,9 @@ internal fun Transaction.validateAndClean(): AppResult<Transaction> {
         if (payerSharePercent == null || payerSharePercent !in 0..100) {
             return AppResult.Error("Your share must be between 0 and 100 %.")
         }
+        if (payerShareMinor != null && payerShareMinor !in 0..amountMinor) {
+            return AppResult.Error("Your share can't be more than the whole amount.")
+        }
     }
 
     val cleaned = copy(
@@ -37,7 +40,8 @@ internal fun Transaction.validateAndClean(): AppResult<Transaction> {
         },
         note = note?.trim()?.ifEmpty { null },
         // A personal transaction never carries a share.
-        payerSharePercent = if (isShared) payerSharePercent else null
+        payerSharePercent = if (isShared) payerSharePercent else null,
+        payerShareMinor = if (isShared) payerShareMinor else null
     )
     return AppResult.Success(cleaned)
 }
@@ -65,7 +69,11 @@ internal fun Transaction.withSyncStateForSave(): Transaction =
  */
 fun Transaction.withSplitDefaults(category: Category?): Transaction =
     if (type == TransactionType.EXPENSE && category?.isSplit == true) {
-        copy(isShared = true, payerSharePercent = category.defaultSplitPercent)
+        copy(
+            isShared = true,
+            payerSharePercent = category.defaultSplitPercent,
+            payerShareMinor = null // the category default is always a percent
+        )
     } else {
-        copy(isShared = false, payerSharePercent = null)
+        copy(isShared = false, payerSharePercent = null, payerShareMinor = null)
     }

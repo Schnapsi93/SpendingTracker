@@ -39,6 +39,12 @@ data class RuleDialogState(
  * @property isShared true when "Split this between users" is ticked; only
  *           used when [canSplit] is true
  * @property splitPercentText this user's share as typed, e.g. "50"
+ * @property splitByAmount false: the share is entered in percent;
+ *           true: the share is entered as an exact amount in euros
+ * @property splitAmountText this user's share in euros as typed, e.g. "30.00";
+ *           only used when [splitByAmount] is true
+ * @property splitAmountTyped true once the user typed their own share amount.
+ *           Until then the box follows the percentage when the amount changes.
  * @property splitErrorMessage a validation error for the share, or null
  * @property isFinished becomes true after a successful save or delete,
  *           telling the screen to close itself
@@ -61,6 +67,9 @@ data class AddTransactionUiState(
     val frequency: RepeatFrequency = RepeatFrequency.DEFAULT,
     val isShared: Boolean = false,
     val splitPercentText: String = "50",
+    val splitByAmount: Boolean = false,
+    val splitAmountText: String = "",
+    val splitAmountTyped: Boolean = false,
     val splitErrorMessage: String? = null,
     val isFinished: Boolean = false
 ) {
@@ -80,15 +89,56 @@ data class AddTransactionUiState(
     val canSplit: Boolean
         get() = type == TransactionType.EXPENSE && selectedCategory?.isSplit == true
 
+    /** The whole amount in minor units, or null while it can't be read. */
+    val amountMinor: Long?
+        get() = MoneyParser.parseToMinor(amountText)
+
+    /** The percentage as typed, or null while it isn't a number from 0 to 100. */
+    val splitPercent: Int?
+        get() = splitPercentText.toIntOrNull()?.takeIf { it in 0..100 }
+
+    /**
+     * This user's share in minor units for the chosen way of splitting, or
+     * null while it can't be worked out (amount or share unreadable, or the
+     * typed share is larger than the whole amount).
+     */
+    val myShareMinor: Long?
+        get() {
+            val amount = amountMinor ?: return null
+            return if (splitByAmount) {
+                parseShareMinor(splitAmountText)?.takeIf { it <= amount }
+            } else {
+                SplitMath.payerShareMinor(amount, splitPercent ?: return null)
+            }
+        }
+
     /**
      * What the partner owes for this expense, in minor units, or null while
-     * the amount or the share can't be read yet. Shown as a live preview.
+     * it can't be worked out yet. Shown as a live preview.
      */
     val partnerShareMinor: Long?
         get() {
-            val amount = MoneyParser.parseToMinor(amountText) ?: return null
-            val percent = splitPercentText.toIntOrNull()?.takeIf { it in 0..100 } ?: return null
-            return SplitMath.partnerShareMinor(amount, percent)
+            val amount = amountMinor ?: return null
+            return amount - (myShareMinor ?: return null)
+        }
+
+    /**
+     * True while the typed share amount is larger than the whole amount,
+     * so the screen can warn before the user taps Save.
+     */
+    val splitAmountTooLarge: Boolean
+        get() {
+            if (!splitByAmount) return false
+            val amount = amountMinor ?: return false
+            val share = parseShareMinor(splitAmountText) ?: return false
+            return share > amount
+        }
+
+    /** The typed share amount as a rounded percentage, e.g. 33, for the preview. */
+    val splitAmountAsPercent: Int?
+        get() {
+            val amount = amountMinor ?: return null
+            return SplitMath.percentOf(amount, myShareMinor ?: return null)
         }
 
     /**
@@ -97,4 +147,19 @@ data class AddTransactionUiState(
      */
     val canCreateRule: Boolean
         get() = isEditing && source.isAutomatic && selectedCategoryId != null
+}
+
+/** Shown when the share typed as an amount is larger than the whole expense. */
+const val SHARE_TOO_LARGE_MESSAGE = "Your share can't be more than the whole amount."
+
+/**
+ * Reads a share amount such as "12.50" or "12,50" into minor units.
+ * Unlike the whole amount, a share of exactly 0 is allowed (the partner pays it all).
+ *
+ * @return the share in minor units, or null if the text is not a valid amount
+ */
+fun parseShareMinor(text: String): Long? {
+    MoneyParser.parseToMinor(text)?.let { return it }
+    val zero = text.trim().replace(',', '.').toBigDecimalOrNull()
+    return if (zero != null && zero.signum() == 0 && zero.scale() <= 2) 0L else null
 }

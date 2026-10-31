@@ -74,6 +74,7 @@ Built with Kotlin and Jetpack Compose on a layered, test-covered architecture de
 ### Shared expenses
 - Two users (two phones) each keep their own full tracking; only expenses in **split categories** are shared
 - **Split categories** with a default share (e.g. 50 %), changeable per expense on the form and in the review queue
+- **Split by percent or by amount** when adding or editing a shared expense: the amount box is pre-filled from the percentage; a typed amount replaces it and the settlement uses that exact amount
 - Automatic expenses in a split category arrive pre-ticked as split and are shared only after they are confirmed
 - **Sync** with a self-hosted **PocketBase** server (TrueNAS, behind a Cloudflare Tunnel): uploads in the background a few seconds after a change, hourly, on app start and with "Sync now"; works offline and catches up later
 - **Shared screen** per period: who paid what, each person's share, a per-category table, and the all-time result "who pays whom how much"
@@ -250,6 +251,7 @@ All tests are local JVM unit tests and run in seconds without an emulator.
 | `MonthSummaryTest` | Balance with and without carry-over |
 | `CategoryBreakdownTest` | Pie slices, "Other" merging, totals add up |
 | `CashFlowTest` | Grouping into periods, round axis maximums |
+| `SplitMathTest` | Splitting by percent and by amount, rounding, balance with exact amounts |
 
 When fixing a bug, first add a failing test that reproduces it, then fix the code until the test passes.
 
@@ -509,6 +511,7 @@ Implement `HistoryExporter` / `HistoryImporter` or `CloudStorage` and bind the n
 | &nbsp;&nbsp;11.9 "Count only my share" on Home and Charts |  On hold (see below) |
 | &nbsp;&nbsp;11.10 Notification when the partner adds a shared expense |  Skipped (not needed for now) |
 | &nbsp;&nbsp;11.11 Split settings in the Nextcloud backup |  Planned |
+| &nbsp;&nbsp;11.12 Split by amount on the form (database v10) |  Done |
 
 ### On hold: "Count only my share" (11.9)
 

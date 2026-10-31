@@ -312,6 +312,7 @@ class SharedSyncRepositoryImpl @Inject constructor(
             date = timestamp,
             category = categoryName,
             payerSharePercent = payerSharePercent ?: DEFAULT_SPLIT_PERCENT,
+            payerShareMinor = payerShareMinor,
             note = note,
             clientUpdatedAt = updatedAt
         )
@@ -327,6 +328,7 @@ class SharedSyncRepositoryImpl @Inject constructor(
         date = date,
         category = category,
         payerSharePercent = payerSharePercent,
+        payerShareMinor = payerShareMinor,
         note = note,
         serverUpdated = updated
     )

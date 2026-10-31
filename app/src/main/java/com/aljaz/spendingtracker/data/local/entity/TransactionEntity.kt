@@ -77,6 +77,12 @@ data class TransactionEntity(
     /** The payer's (this user's) share in percent, e.g. 50. Null when not shared. */
     val payerSharePercent: Int? = null,
 
+    /**
+     * This user's exact share in cents when the expense is split by amount.
+     * Null when split by percent or not shared. Wins over [payerSharePercent].
+     */
+    val payerShareMinor: Long? = null,
+
     /** Tells the sync job whether this row still has to be uploaded. */
     val syncState: SyncState = SyncState.LOCAL_ONLY,
 

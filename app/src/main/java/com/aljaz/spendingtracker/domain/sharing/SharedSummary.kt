@@ -53,7 +53,8 @@ data class SharedSummary(
  * into a [SharedSummary].
  *
  * Pure arithmetic with no Android or database parts, so it is easy to test.
- * Every expense is split with [SplitMath], the same rounding the form uses.
+ * Every expense is split with [SplitMath], the same rounding the form uses;
+ * an exact share typed as an amount is used as it is.
  */
 object SharedSummaryCalculator {
 
@@ -77,7 +78,11 @@ object SharedSummaryCalculator {
         val byCategory = linkedMapOf<String, Pair<Long, Long>>()
 
         for (expense in expenses) {
-            val otherPart = SplitMath.partnerShareMinor(expense.amountMinor, expense.payerSharePercent)
+            val otherPart = SplitMath.partnerShareMinor(
+                expense.amountMinor,
+                expense.payerSharePercent,
+                expense.payerShareMinor // exact amount wins over the percent
+            )
             val payerPart = expense.amountMinor - otherPart
             val (mine, theirs) = byCategory[expense.category] ?: (0L to 0L)
 

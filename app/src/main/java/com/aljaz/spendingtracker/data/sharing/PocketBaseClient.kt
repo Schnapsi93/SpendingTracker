@@ -52,6 +52,8 @@ data class ExpenseUpload(
     val date: Long,
     val category: String,
     val payerSharePercent: Int,
+    /** The payer's exact share in cents when split by amount, or null when split by percent. */
+    val payerShareMinor: Long?,
     val note: String?,
     val clientUpdatedAt: Long
 )
@@ -67,6 +69,8 @@ data class RemoteExpense(
     val date: Long,
     val category: String,
     val payerSharePercent: Int,
+    /** The payer's exact share in cents when split by amount, or null when split by percent. */
+    val payerShareMinor: Long?,
     val note: String?,
     val deleted: Boolean,
     /** The server's last-change time, as text. */
@@ -430,6 +434,10 @@ class PocketBaseClient @Inject constructor() {
         .put("date", formatDate(date))
         .put("category", category)
         .put("payerSharePercent", payerSharePercent)
+        // PocketBase stores an empty number as 0, which is also a valid share,
+        // so a separate yes/no field says whether payerShareCents counts.
+        .put("splitByAmount", payerShareMinor != null)
+        .put("payerShareCents", payerShareMinor ?: 0L)
         .put("note", note.orEmpty())
         .put("deleted", false)
         .put("clientUpdatedAt", formatDate(clientUpdatedAt))
@@ -454,6 +462,8 @@ class PocketBaseClient @Inject constructor() {
         date = parseDate(getString("date")),
         category = optString("category"),
         payerSharePercent = optInt("payerSharePercent", 50),
+        // Records from before splitting by amount have no splitByAmount (= false).
+        payerShareMinor = if (optBoolean("splitByAmount", false)) optLong("payerShareCents", 0L) else null,
         note = optString("note").ifBlank { null },
         deleted = optBoolean("deleted", false),
         updated = getString("updated")

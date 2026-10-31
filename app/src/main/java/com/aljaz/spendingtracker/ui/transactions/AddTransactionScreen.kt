@@ -42,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import com.aljaz.spendingtracker.domain.model.RepeatFrequency
 import com.aljaz.spendingtracker.core.MoneyFormatter
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 
 /**
  * Form for adding a new transaction or editing an existing one.
@@ -154,13 +157,20 @@ fun AddTransactionScreen(
             if (state.canSplit) {
                 SplitSection(
                     isShared = state.isShared,
+                    splitByAmount = state.splitByAmount,
                     percentText = state.splitPercentText,
+                    amountText = state.splitAmountText,
                     partnerShareText = state.partnerShareMinor?.let {
                         MoneyFormatter.format(it, "EUR")
                     },
-                    errorMessage = state.splitErrorMessage,
+                    amountAsPercent = state.splitAmountAsPercent,
+                    // A live warning while the share is too large; Save shows the same text.
+                    errorMessage = state.splitErrorMessage
+                        ?: SHARE_TOO_LARGE_MESSAGE.takeIf { state.splitAmountTooLarge },
                     onSplitChange = viewModel::onSplitChange,
-                    onPercentChange = viewModel::onSplitPercentChange
+                    onModeChange = viewModel::onSplitModeChange,
+                    onPercentChange = viewModel::onSplitPercentChange,
+                    onAmountChange = viewModel::onSplitAmountChange
                 )
             }
 
@@ -327,22 +337,30 @@ private fun RepeatSection(
 
 
 /**
- * "Split this between users" tick box and, when ticked, this user's share
- * with a live preview of what the partner owes.
+ * "Split this between users" tick box and, when ticked, a switch between
+ * entering this user's share in percent or as an amount, the matching box,
+ * and a live preview of what the partner owes.
  *
- * @param partnerShareText the partner's part, formatted, or null while the
- *        amount or the share can't be read yet
+ * @param splitByAmount false: the percent box is shown; true: the amount box
+ * @param partnerShareText the partner's part, formatted, or null while it
+ *        can't be worked out yet
+ * @param amountAsPercent the typed share amount as a rounded percentage, or null
  */
 @Composable
 private fun SplitSection(
     isShared: Boolean,
+    splitByAmount: Boolean,
     percentText: String,
+    amountText: String,
     partnerShareText: String?,
+    amountAsPercent: Int?,
     errorMessage: String?,
     onSplitChange: (Boolean) -> Unit,
-    onPercentChange: (String) -> Unit
+    onModeChange: (Boolean) -> Unit,
+    onPercentChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -362,7 +380,43 @@ private fun SplitSection(
             )
         }
 
-        if (isShared) {
+        if (!isShared) return@Column
+
+        // Two-part switch: "By percent" | "By amount".
+        val modes = listOf(false to "By percent", true to "By amount")
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            modes.forEachIndexed { index, (byAmount, label) ->
+                SegmentedButton(
+                    selected = splitByAmount == byAmount,
+                    onClick = { onModeChange(byAmount) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size)
+                ) {
+                    Text(label)
+                }
+            }
+        }
+
+        if (splitByAmount) {
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = onAmountChange,
+                label = { Text("Your share (EUR)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                isError = errorMessage != null,
+                supportingText = {
+                    Text(
+                        errorMessage
+                            ?: partnerShareText?.let { owed ->
+                                "Partner owes you $owed" +
+                                        (amountAsPercent?.let { " · you pay ≈ $it %" } ?: "")
+                            }
+                            ?: "Pre-filled from the percentage; type to change it."
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
             OutlinedTextField(
                 value = percentText,
                 onValueChange = onPercentChange,

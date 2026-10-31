@@ -42,6 +42,9 @@ data class SharedExpenseEntity(
     /** The payer's share in percent; the partner owes the rest. */
     val payerSharePercent: Int,
 
+    /** The payer's exact share in cents when split by amount; null when split by percent. */
+    val payerShareMinor: Long? = null,
+
     val note: String?,
 
     /** The server's last-change time, as text, e.g. "2026-10-28 16:40:12.345Z". */

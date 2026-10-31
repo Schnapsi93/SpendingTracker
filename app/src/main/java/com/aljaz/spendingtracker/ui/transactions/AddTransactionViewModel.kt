@@ -7,6 +7,7 @@ import com.aljaz.spendingtracker.core.AppResult
 import com.aljaz.spendingtracker.core.MoneyParser
 import com.aljaz.spendingtracker.domain.model.Transaction
 import com.aljaz.spendingtracker.domain.model.TransactionType
+import com.aljaz.spendingtracker.domain.sharing.SplitMath
 import com.aljaz.spendingtracker.domain.usecase.AddTransactionUseCase
 import com.aljaz.spendingtracker.domain.usecase.CreateRuleFromTransactionUseCase
 import com.aljaz.spendingtracker.domain.usecase.DeleteTransactionUseCase
@@ -103,7 +104,13 @@ class AddTransactionViewModel @Inject constructor(
                     splitPercentText = (transaction.payerSharePercent
                         ?: it.categories.find { c -> c.id == transaction.categoryId }
                             ?.defaultSplitPercent
-                        ?: DEFAULT_SPLIT_PERCENT).toString()
+                        ?: DEFAULT_SPLIT_PERCENT).toString(),
+                    // An expense split by amount opens with its exact share.
+                    splitByAmount = transaction.payerShareMinor != null,
+                    splitAmountText = transaction.payerShareMinor
+                        ?.let { share -> MoneyParser.formatForInput(share) }
+                        .orEmpty(),
+                    splitAmountTyped = transaction.payerShareMinor != null
                 )
             }
         }
@@ -149,13 +156,63 @@ class AddTransactionViewModel @Inject constructor(
         _uiState.update { it.copy(splitPercentText = digits, splitErrorMessage = null) }
     }
 
+    /**
+     * Switches between entering the share in percent and as an amount.
+     *
+     * - To amount: the box is pre-filled with the share the percentage gives,
+     *   e.g. 50 % of 12.35 → "6.17", so nothing changes until the user types.
+     * - Back to percent: the typed amount is turned into the closest whole
+     *   percentage, e.g. 30.00 of 90.00 → "33".
+     */
+    fun onSplitModeChange(byAmount: Boolean) = _uiState.update { state ->
+        if (state.splitByAmount == byAmount) return@update state
+
+        if (byAmount) {
+            state.copy(
+                splitByAmount = true,
+                splitAmountText = state.shareTextFromPercent(),
+                splitAmountTyped = false,
+                splitErrorMessage = null
+            )
+        } else {
+            state.copy(
+                splitByAmount = false,
+                splitPercentText = state.splitAmountAsPercent?.toString() ?: state.splitPercentText,
+                splitErrorMessage = null
+            )
+        }
+    }
+
+    /**
+     * Stores the typed share amount: digits and one decimal separator
+     * ("." or ","), at most two decimals. From now on the box keeps this
+     * value even when the whole amount changes.
+     */
+    fun onSplitAmountChange(text: String) {
+        val cleaned = cleanAmountInput(text)
+        _uiState.update {
+            it.copy(splitAmountText = cleaned, splitAmountTyped = true, splitErrorMessage = null)
+        }
+    }
+
+    /** The share the current percentage gives, as input text, or "" if unknown. */
+    private fun AddTransactionUiState.shareTextFromPercent(): String {
+        val amount = amountMinor ?: return ""
+        val percent = splitPercent ?: return ""
+        return MoneyParser.formatForInput(SplitMath.payerShareMinor(amount, percent))
+    }
+
     /** Pre-fills the split box from the selected category. */
     private fun AddTransactionUiState.withSplitDefaults(): AddTransactionUiState {
         val category = selectedCategory
         return if (canSplit && category != null) {
+            // A new category always starts from its default percentage.
             copy(
                 isShared = true,
                 splitPercentText = category.defaultSplitPercent.toString(),
+                splitByAmount = false,
+                splitAmountText = "",
+                splitAmountTyped = false,
                 splitErrorMessage = null
             )
         } else {
@@ -163,9 +220,19 @@ class AddTransactionViewModel @Inject constructor(
         }
     }
 
-    /** Stores the amount text and clears any old error. */
-    fun onAmountChange(text: String) =
-        _uiState.update { it.copy(amountText = text, errorMessage = null) }
+    /**
+     * Stores the amount text and clears any old error. While the share box
+     * (by amount) still shows the value from the percentage, it follows the
+     * new amount; once the user typed their own share, it is left alone.
+     */
+    fun onAmountChange(text: String) = _uiState.update { state ->
+        val changed = state.copy(amountText = text, errorMessage = null)
+        if (changed.splitByAmount && !changed.splitAmountTyped) {
+            changed.copy(splitAmountText = changed.shareTextFromPercent())
+        } else {
+            changed
+        }
+    }
 
     /** Stores the title text. */
     fun onTitleChange(text: String) =
@@ -218,15 +285,13 @@ class AddTransactionViewModel @Inject constructor(
 
         // The share only counts when the expense is actually split.
         val isShared = state.canSplit && state.isShared
-        val payerSharePercent = if (isShared) {
-            state.splitPercentText.toIntOrNull()?.takeIf { it in 0..100 }
-                ?: run {
-                    _uiState.update { it.copy(splitErrorMessage = "Enter a number from 0 to 100.") }
-                    return
-                }
+        val share: SplitInput? = if (isShared) {
+            readSplit(state, amountMinor) ?: return // the error is already shown
         } else {
             null
         }
+        val payerSharePercent = share?.percent
+        val payerShareMinor = share?.amountMinor
 
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
 
@@ -245,7 +310,8 @@ class AddTransactionViewModel @Inject constructor(
                         note = state.note,
                         timestamp = state.timestamp,
                         isShared = isShared,
-                        payerSharePercent = payerSharePercent
+                        payerSharePercent = payerSharePercent,
+                        payerShareMinor = payerShareMinor
                     )
                 )
                 when (result) {
@@ -263,6 +329,7 @@ class AddTransactionViewModel @Inject constructor(
                         timestamp = state.timestamp,
                         isShared = isShared,
                         payerSharePercent = payerSharePercent,
+                        payerShareMinor = payerShareMinor,
                         // Saving an edit counts as the user confirming it.
                         reviewed = true
                     )
@@ -281,6 +348,46 @@ class AddTransactionViewModel @Inject constructor(
 
             _uiState.update { it.copy(isSaving = false, isFinished = true) }
         }
+    }
+
+    /**
+     * This user's share as it will be saved.
+     *
+     * @property percent always set; when split by amount, the rounded equivalent
+     * @property amountMinor the exact share in cents when split by amount, else null
+     */
+    private data class SplitInput(val percent: Int, val amountMinor: Long?)
+
+    /**
+     * Reads the share from the form, or shows what is wrong and returns null.
+     *
+     * By amount, the typed share replaces the percentage: the exact amount is
+     * saved and used for the settlement; the percentage only describes it.
+     */
+    private fun readSplit(state: AddTransactionUiState, amountMinor: Long): SplitInput? {
+        if (!state.splitByAmount) {
+            val percent = state.splitPercent
+            if (percent == null) {
+                _uiState.update { it.copy(splitErrorMessage = "Enter a number from 0 to 100.") }
+                return null
+            }
+            return SplitInput(percent = percent, amountMinor = null)
+        }
+
+        val shareMinor = parseShareMinor(state.splitAmountText)
+        if (shareMinor == null || shareMinor > amountMinor) {
+            val message = if (shareMinor == null) {
+                "Enter your share, e.g. 12.50"
+            } else {
+                SHARE_TOO_LARGE_MESSAGE
+            }
+            _uiState.update { it.copy(splitErrorMessage = message) }
+            return null
+        }
+        return SplitInput(
+            percent = SplitMath.percentOf(amountMinor, shareMinor),
+            amountMinor = shareMinor
+        )
     }
 
     /** Shows why saving failed and lets the user try again. */
@@ -355,6 +462,26 @@ class AddTransactionViewModel @Inject constructor(
             deleteTransaction(existing)
             _uiState.update { it.copy(isSaving = false, isFinished = true) }
         }
+    }
+
+    /**
+     * Keeps only what can be part of an amount: digits and the first "." or ",",
+     * with at most two digits after it. "12,345" becomes "12,34".
+     */
+    private fun cleanAmountInput(text: String): String {
+        val result = StringBuilder()
+        var separatorSeen = false
+        var decimals = 0
+        for (char in text) {
+            when {
+                char.isDigit() && !separatorSeen -> result.append(char)
+                char.isDigit() && decimals < 2 -> { result.append(char); decimals++ }
+                (char == '.' || char == ',') && !separatorSeen -> {
+                    result.append(char); separatorSeen = true
+                }
+            }
+        }
+        return result.toString()
     }
 
     private companion object {

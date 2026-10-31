@@ -16,7 +16,10 @@ import java.util.UUID
  * @property uuid global id, the same on the phone and the server; a new
  *           transaction gets a random one, edits must keep it (use copy())
  * @property isShared true when the expense is split with the partner
- * @property payerSharePercent this user's share in percent when shared, else null
+ * @property payerSharePercent this user's share in percent when shared, else null;
+ *           when split by amount it is the rounded equivalent of [payerShareMinor]
+ * @property payerShareMinor this user's exact share in cents when split by amount,
+ *           null when split by percent or not shared
  * @property syncState whether the latest version still has to be uploaded
  * @property updatedAt last edit time, UTC epoch milliseconds
  */
@@ -37,6 +40,7 @@ data class Transaction(
     val uuid: String = UUID.randomUUID().toString(),
     val isShared: Boolean = false,
     val payerSharePercent: Int? = null,
+    val payerShareMinor: Long? = null,
     val syncState: SyncState = SyncState.LOCAL_ONLY,
     val updatedAt: Long = System.currentTimeMillis()
 )

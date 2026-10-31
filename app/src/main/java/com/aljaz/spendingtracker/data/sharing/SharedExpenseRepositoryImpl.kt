@@ -30,6 +30,7 @@ class SharedExpenseRepositoryImpl @Inject constructor(
         date = date,
         category = category,
         payerSharePercent = payerSharePercent,
+        payerShareMinor = payerShareMinor,
         note = note
     )
 }

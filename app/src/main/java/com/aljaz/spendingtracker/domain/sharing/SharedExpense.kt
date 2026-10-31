@@ -9,6 +9,8 @@ package com.aljaz.spendingtracker.domain.sharing
  * @property date when it happened, UTC epoch milliseconds
  * @property category category name, as the payer named it
  * @property payerSharePercent the payer's share; the other person owes the rest
+ * @property payerShareMinor the payer's exact share in cents when the expense
+ *           was split by amount, or null when it was split by percent
  */
 data class SharedExpense(
     val uuid: String,
@@ -18,5 +20,6 @@ data class SharedExpense(
     val date: Long,
     val category: String,
     val payerSharePercent: Int,
+    val payerShareMinor: Long? = null,
     val note: String?
 )

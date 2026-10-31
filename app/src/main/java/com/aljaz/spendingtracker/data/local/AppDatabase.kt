@@ -38,6 +38,8 @@ import com.aljaz.spendingtracker.data.local.entity.UnrecognizedMessageEntity
  * - 7: split/sync columns on transactions and categories (manual migration MIGRATION_6_7)
  * - 8: shared_expenses and pending_deletions tables (auto-migration, no data changes)
  * - 9: settlements table (auto-migration, no data changes)
+ * - 10: payerShareMinor on transactions and shared_expenses, for splitting by amount
+ *   (auto-migration: new nullable columns, existing rows stay split by percent)
  */
 @Database(
     entities = [
@@ -50,7 +52,7 @@ import com.aljaz.spendingtracker.data.local.entity.UnrecognizedMessageEntity
         PendingDeletionEntity::class,
         SettlementEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -58,7 +60,8 @@ import com.aljaz.spendingtracker.data.local.entity.UnrecognizedMessageEntity
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 7, to = 8),
-        AutoMigration(from = 8, to = 9)
+        AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10)
     ]
 )
 abstract class AppDatabase : RoomDatabase() {

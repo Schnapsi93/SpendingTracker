@@ -21,6 +21,7 @@ fun TransactionEntity.toDomain(): Transaction = Transaction(
     uuid = uuid,
     isShared = isShared,
     payerSharePercent = payerSharePercent,
+    payerShareMinor = payerShareMinor,
     syncState = syncState,
     updatedAt = updatedAt
 )
@@ -43,6 +44,7 @@ fun Transaction.toEntity(): TransactionEntity = TransactionEntity(
     uuid = uuid,
     isShared = isShared,
     payerSharePercent = payerSharePercent,
+    payerShareMinor = payerShareMinor,
     syncState = syncState,
     updatedAt = updatedAt
 )
