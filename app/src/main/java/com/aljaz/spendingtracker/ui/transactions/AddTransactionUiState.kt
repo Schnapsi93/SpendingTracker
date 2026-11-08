@@ -38,6 +38,9 @@ data class RuleDialogState(
  * @property frequency how often it repeats; only used when [repeats] is true
  * @property isShared true when "Split this between users" is ticked; only
  *           used when [canSplit] is true
+ * @property splitChosenByUser true once the user ticked or unticked the box
+ *           themselves (or opened an expense that is already shared). From then
+ *           on, picking a category that isn't a split category leaves the box alone.
  * @property splitPercentText this user's share as typed, e.g. "50"
  * @property splitByAmount false: the share is entered in percent;
  *           true: the share is entered as an exact amount in euros
@@ -66,6 +69,7 @@ data class AddTransactionUiState(
     val repeats: Boolean = false,
     val frequency: RepeatFrequency = RepeatFrequency.DEFAULT,
     val isShared: Boolean = false,
+    val splitChosenByUser: Boolean = false,
     val splitPercentText: String = "50",
     val splitByAmount: Boolean = false,
     val splitAmountText: String = "",
@@ -85,9 +89,12 @@ data class AddTransactionUiState(
     val selectedCategoryName: String?
         get() = selectedCategory?.name
 
-    /** Splitting is offered only for expenses in a split category. */
+    /**
+     * Any expense can be split, whatever its category (or none).
+     * A split category only ticks the box automatically.
+     */
     val canSplit: Boolean
-        get() = type == TransactionType.EXPENSE && selectedCategory?.isSplit == true
+        get() = type == TransactionType.EXPENSE
 
     /** The whole amount in minor units, or null while it can't be read. */
     val amountMinor: Long?

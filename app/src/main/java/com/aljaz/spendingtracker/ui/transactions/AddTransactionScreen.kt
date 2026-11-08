@@ -153,7 +153,7 @@ fun AddTransactionScreen(
                 onCategoryClick = viewModel::onCategoryClick
             )
 
-            // Only for expenses in a split category.
+            // For every expense; split categories tick it automatically.
             if (state.canSplit) {
                 SplitSection(
                     isShared = state.isShared,
@@ -428,7 +428,7 @@ private fun SplitSection(
                     Text(
                         errorMessage
                             ?: partnerShareText?.let { "Partner owes you $it" }
-                            ?: "The default comes from the category."
+                            ?: "Your part of the expense, in percent."
                     )
                 },
                 modifier = Modifier.fillMaxWidth()

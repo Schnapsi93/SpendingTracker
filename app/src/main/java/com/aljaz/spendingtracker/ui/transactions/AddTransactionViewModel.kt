@@ -101,6 +101,9 @@ class AddTransactionViewModel @Inject constructor(
                     repeats = series != null,
                     frequency = series?.frequency ?: RepeatFrequency.DEFAULT,
                     isShared = transaction.isShared,
+                    // An expense that is already shared keeps its box ticked
+                    // even if its category is changed to one that isn't split.
+                    splitChosenByUser = transaction.isShared,
                     splitPercentText = (transaction.payerSharePercent
                         ?: it.categories.find { c -> c.id == transaction.categoryId }
                             ?.defaultSplitPercent
@@ -137,8 +140,9 @@ class AddTransactionViewModel @Inject constructor(
 
     /**
      * Selects a category, or deselects it if it was already selected.
-     * The split box follows the new category: ticked with its default share
-     * for a split category, unticked otherwise.
+     * The split box follows the rules in [withSplitDefaults]: a split category
+     * ticks it with its default share; any other category leaves the user's
+     * own choice alone.
      */
     fun onCategoryClick(categoryId: Long) = _uiState.update {
         it.copy(
@@ -146,9 +150,23 @@ class AddTransactionViewModel @Inject constructor(
         ).withSplitDefaults()
     }
 
-    /** Ticks or unticks "Split this between users". */
-    fun onSplitChange(isShared: Boolean) =
-        _uiState.update { it.copy(isShared = isShared, splitErrorMessage = null) }
+    /**
+     * Ticks or unticks "Split this between users". Works for any expense;
+     * if the share box is empty (e.g. a category that isn't split), it
+     * starts at the default 50 %.
+     */
+    fun onSplitChange(isShared: Boolean) = _uiState.update {
+        it.copy(
+            isShared = isShared,
+            splitChosenByUser = true,
+            splitPercentText = if (isShared && it.splitPercent == null) {
+                DEFAULT_SPLIT_PERCENT.toString()
+            } else {
+                it.splitPercentText
+            },
+            splitErrorMessage = null
+        )
+    }
 
     /** Accepts digits only, at most 3 (so "100" fits). */
     fun onSplitPercentChange(text: String) {
@@ -202,21 +220,32 @@ class AddTransactionViewModel @Inject constructor(
         return MoneyParser.formatForInput(SplitMath.payerShareMinor(amount, percent))
     }
 
-    /** Pre-fills the split box from the selected category. */
+    /**
+     * Updates the split box after the type or category changed:
+     *
+     * - income: never split
+     * - a split category: ticked, with the category's default percentage
+     * - any other category: unticked, unless the user ticked it themselves,
+     *   in which case their choice stays
+     */
     private fun AddTransactionUiState.withSplitDefaults(): AddTransactionUiState {
         val category = selectedCategory
-        return if (canSplit && category != null) {
-            // A new category always starts from its default percentage.
-            copy(
+        return when {
+            !canSplit -> copy(isShared = false, splitErrorMessage = null)
+
+            category?.isSplit == true -> copy(
                 isShared = true,
+                // A split category always starts from its default percentage.
                 splitPercentText = category.defaultSplitPercent.toString(),
                 splitByAmount = false,
                 splitAmountText = "",
                 splitAmountTyped = false,
                 splitErrorMessage = null
             )
-        } else {
-            copy(isShared = false, splitErrorMessage = null)
+
+            splitChosenByUser -> this
+
+            else -> copy(isShared = false, splitErrorMessage = null)
         }
     }
 
