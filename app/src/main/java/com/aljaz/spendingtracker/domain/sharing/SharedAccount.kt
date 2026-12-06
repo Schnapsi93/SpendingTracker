@@ -24,9 +24,4 @@ data class SharedAccount(
     /** True when someone else is in the household to split with. */
     val hasPartner: Boolean
         get() = partnerId != null
-
-    companion object {
-        /** Pre-filled in the login form. */
-        const val DEFAULT_SERVER_URL = "https://spender.example.com"
-    }
 }

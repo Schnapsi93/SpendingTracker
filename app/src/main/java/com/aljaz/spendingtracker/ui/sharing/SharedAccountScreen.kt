@@ -128,6 +128,7 @@ private fun LogInCard(
                 value = state.serverUrl,
                 onValueChange = onServerUrlChange,
                 label = { Text("Server address") },
+                placeholder = { Text("https://your-server.example.com") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth()
