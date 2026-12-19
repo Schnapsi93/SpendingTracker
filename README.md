@@ -77,7 +77,7 @@ Built with Kotlin and Jetpack Compose on a layered, test-covered architecture de
 - **Any expense can be split**, also in a category that isn't split: tick "Split this between users" when adding it, or later by editing it
 - **Split by percent or by amount** when adding or editing a shared expense: the amount box is pre-filled from the percentage; a typed amount replaces it and the settlement uses that exact amount
 - Automatic expenses in a split category arrive pre-ticked as split and are shared only after they are confirmed
-- **Sync** with a self-hosted **PocketBase** server (TrueNAS, behind a Cloudflare Tunnel): uploads in the background a few seconds after a change, hourly, on app start and with "Sync now"; works offline and catches up later
+- **Sync** with a self-hosted **PocketBase** server (TrueNAS, behind Tailscale): uploads in the background a few seconds after a change, hourly, on app start and with "Sync now"; works offline and catches up later
 - **Shared screen** per period: who paid what, each person's share, a per-category table, and the all-time result "who pays whom how much"
 - **Settle-up payments**: record a full or partial payment, see the history, undo mistakes on both phones
 
@@ -472,48 +472,48 @@ Implement `HistoryExporter` / `HistoryImporter` or `CloudStorage` and bind the n
 
 ## Roadmap
 
-| Milestone | Status |
-|---|---|
-| 1. Project foundation: Hilt, Room, navigation |  Done |
-| 2. Manual add, edit and delete; month overview |  Done |
-| 3. Categories, per-category spending, category management |  Done |
-| 4. CSV export/import, Nextcloud backup |  Done |
+| Milestone                                                                                   | Status |
+|---------------------------------------------------------------------------------------------|---|
+| 1. Project foundation: Hilt, Room, navigation                                               |  Done |
+| 2. Manual add, edit and delete; month overview                                              |  Done |
+| 3. Categories, per-category spending, category management                                   |  Done |
+| 4. CSV export/import, Nextcloud backup                                                      |  Done |
 | 5. Bank SMS automation: parser, rules, review queue, unrecognized messages, rule management |  Done |
-| 6. Google Wallet notifications |  Deferred (Wallet payments already arrive as bank SMS; the notification listener from milestone 10 makes it one parser class) |
-| 7. Polish and everyday comfort |  Done |
-| &nbsp;&nbsp;7.1 Date and time picker |  Done |
-| &nbsp;&nbsp;7.2 Categories and rules in the (single-file) backup |  Done |
-| &nbsp;&nbsp;7.3 Search and filter |  Done |
-| &nbsp;&nbsp;7.4 Notifications for new SMS transactions |  Done |
-| &nbsp;&nbsp;7.5 First-launch setup guide |  Done |
-| &nbsp;&nbsp;7.6 Pie chart by category |  Done |
-| &nbsp;&nbsp;7.7 Cash flow chart |  Done |
-| &nbsp;&nbsp;7.7a Both charts on one screen |  Done |
-| &nbsp;&nbsp;7.8 Month start day |  Done |
-| &nbsp;&nbsp;7.9 Carry-over mode |  Done |
-| 8. Testing, polish and release preparation |  Planned |
-| 9. Repeating transactions |  In progress |
-| 10. Banking app notifications (NLB Pay, DH Denarnik) |  Done |
-| &nbsp;&nbsp;10.1 Notification listener and access setting |  Done |
-| &nbsp;&nbsp;10.2 NLB Pay parser, shared `BankMessageFields` |  Done |
-| &nbsp;&nbsp;10.3 Listener → processor, `NOTIFICATION` source |  Done |
-| &nbsp;&nbsp;10.4 Setup guide page and Settings card |  Done |
-| &nbsp;&nbsp;10.5 Incoming transfers as income (NLB Pay) |  Done |
-| &nbsp;&nbsp;10.6 DH Denarnik parser, shared `IncomingTransferFormat` |  Done |
-| 11. Shared expenses with a partner (PocketBase on TrueNAS) |  In progress |
-| &nbsp;&nbsp;11.1 PocketBase server: collections, API rules, Cloudflare Tunnel |  Done |
-| &nbsp;&nbsp;11.2 Split categories and sync fields (database v7) |  Done |
-| &nbsp;&nbsp;11.3 Shared account login |  Done |
-| &nbsp;&nbsp;11.4 Split input on the form and in the review queue |  Done |
-| &nbsp;&nbsp;11.5 Sync engine: upload, deletions, mirror download, clean-up (database v8) |  Done |
-| &nbsp;&nbsp;11.6 Shared summary screen |  Done |
-| &nbsp;&nbsp;11.7 Settle-up payments (database v9) |  Done |
-| &nbsp;&nbsp;11.8 Backup account screen |  Done |
-| &nbsp;&nbsp;11.9 "Count only my share" on Home and Charts |  On hold (see below) |
-| &nbsp;&nbsp;11.10 Notification when the partner adds a shared expense |  Skipped (not needed for now) |
-| &nbsp;&nbsp;11.11 Split settings in the Nextcloud backup |  Planned |
-| &nbsp;&nbsp;11.12 Split by amount on the form (database v10) |  Done |
-| &nbsp;&nbsp;11.13 Split any expense, whatever its category |  Done |
+| 6. Google Wallet notifications                                                              |  Deferred (Wallet payments already arrive as bank SMS; the notification listener from milestone 10 makes it one parser class) |
+| 7. Polish and everyday comfort                                                              |  Done |
+| &nbsp;&nbsp;7.1 Date and time picker                                                        |  Done |
+| &nbsp;&nbsp;7.2 Categories and rules in the (single-file) backup                            |  Done |
+| &nbsp;&nbsp;7.3 Search and filter                                                           |  Done |
+| &nbsp;&nbsp;7.4 Notifications for new SMS transactions                                      |  Done |
+| &nbsp;&nbsp;7.5 First-launch setup guide                                                    |  Done |
+| &nbsp;&nbsp;7.6 Pie chart by category                                                       |  Done |
+| &nbsp;&nbsp;7.7 Cash flow chart                                                             |  Done |
+| &nbsp;&nbsp;7.7a Both charts on one screen                                                  |  Done |
+| &nbsp;&nbsp;7.8 Month start day                                                             |  Done |
+| &nbsp;&nbsp;7.9 Carry-over mode                                                             |  Done |
+| 8. Testing, polish and release preparation                                                  |  Planned |
+| 9. Repeating transactions                                                                   |  In progress |
+| 10. Banking app notifications (NLB Pay, DH Denarnik)                                        |  Done |
+| &nbsp;&nbsp;10.1 Notification listener and access setting                                   |  Done |
+| &nbsp;&nbsp;10.2 NLB Pay parser, shared `BankMessageFields`                                 |  Done |
+| &nbsp;&nbsp;10.3 Listener → processor, `NOTIFICATION` source                                |  Done |
+| &nbsp;&nbsp;10.4 Setup guide page and Settings card                                         |  Done |
+| &nbsp;&nbsp;10.5 Incoming transfers as income (NLB Pay)                                     |  Done |
+| &nbsp;&nbsp;10.6 DH Denarnik parser, shared `IncomingTransferFormat`                        |  Done |
+| 11. Shared expenses with a partner (PocketBase on TrueNAS)                                  |  In progress |
+| &nbsp;&nbsp;11.1 PocketBase server: collections, API rules, tailscale                           |  Done |
+| &nbsp;&nbsp;11.2 Split categories and sync fields (database v7)                             |  Done |
+| &nbsp;&nbsp;11.3 Shared account login                                                       |  Done |
+| &nbsp;&nbsp;11.4 Split input on the form and in the review queue                            |  Done |
+| &nbsp;&nbsp;11.5 Sync engine: upload, deletions, mirror download, clean-up (database v8)    |  Done |
+| &nbsp;&nbsp;11.6 Shared summary screen                                                      |  Done |
+| &nbsp;&nbsp;11.7 Settle-up payments (database v9)                                           |  Done |
+| &nbsp;&nbsp;11.8 Backup account screen                                                      |  Done |
+| &nbsp;&nbsp;11.9 "Count only my share" on Home and Charts                                   |  On hold (see below) |
+| &nbsp;&nbsp;11.10 Notification when the partner adds a shared expense                       |  Skipped (not needed for now) |
+| &nbsp;&nbsp;11.11 Split settings in the Nextcloud backup                                    |  Planned |
+| &nbsp;&nbsp;11.12 Split by amount on the form (database v10)                                |  Done |
+| &nbsp;&nbsp;11.13 Split any expense, whatever its category                                  |  Done |
 
 ### On hold: "Count only my share" (11.9)
 
